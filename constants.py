@@ -9,7 +9,7 @@ colors in one place ensures a consistent experience across every module.
 # ---------------------------------------------------------------------------
 
 APP_TITLE = "PennyTrack"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 APP_SUBTITLE = "Personal expense & budget tracker — offline, exact, and built for clarity."
 CURRENCY_SYMBOL = "₹"
 DEFAULT_CURRENCY_CODE = "INR"

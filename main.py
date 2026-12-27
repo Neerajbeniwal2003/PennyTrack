@@ -170,7 +170,29 @@ def create_app(page: ft.Page, db_path: Optional[Path | str] = None) -> AppContex
         pal = ctx.palette
         page.title = APP_TITLE
         page.theme_mode = ft.ThemeMode.DARK if pal.is_dark else ft.ThemeMode.LIGHT
-        page.theme = ft.Theme(color_scheme_seed=pal.accent_blue)
+        # Compact single-line bottom nav styling keeps labels like "Transactions"
+        # readable on 360px Android screens without wrapping onto two lines.
+        nav_bar_theme = ft.NavigationBarTheme(
+            height=64,
+            label_behavior=ft.NavigationBarLabelBehavior.ALWAYS_SHOW,
+            label_padding=ft.Padding.symmetric(horizontal=0, vertical=0),
+            label_text_style={
+                ft.ControlState.DEFAULT: ft.TextStyle(
+                    size=10,
+                    weight=ft.FontWeight.W_500,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                ),
+                ft.ControlState.SELECTED: ft.TextStyle(
+                    size=10,
+                    weight=ft.FontWeight.W_600,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                ),
+            },
+        )
+        page.theme = ft.Theme(
+            color_scheme_seed=pal.accent_blue,
+            navigation_bar_theme=nav_bar_theme,
+        )
         page.bgcolor = pal.bg_page
         page.padding = ft.Padding.all(0)
 
@@ -196,30 +218,51 @@ def create_app(page: ft.Page, db_path: Optional[Path | str] = None) -> AppContex
         )
 
         if mobile:
+            # Wrap the mobile header inside SafeArea with bg_nav so the Android
+            # status bar / cutout area blends cleanly with the header surface
+            # without overlapping the PennyTrack title or adding excess padding.
+            # Bottom inset is left to Material 3's NavigationBar itself so we
+            # avoid double-padding above the Android system navigation bar.
             mobile_header = ft.Container(
                 bgcolor=pal.bg_nav,
-                padding=ft.Padding.symmetric(horizontal=16, vertical=10),
                 border=ft.Border.only(bottom=ft.BorderSide(1, pal.border_subtle)),
-                content=ft.Row(
-                    spacing=10,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    controls=[
-                        icon_badge(
-                            icon=ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
-                            icon_color=pal.accent_blue,
-                            bg_color=pal.accent_blue_soft,
-                            size=34,
-                            icon_size=18,
-                            radius=10,
+                content=ft.SafeArea(
+                    avoid_intrusions_top=True,
+                    avoid_intrusions_left=True,
+                    avoid_intrusions_right=True,
+                    avoid_intrusions_bottom=False,
+                    content=ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=16, vertical=10),
+                        content=ft.Row(
+                            spacing=10,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                icon_badge(
+                                    icon=ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
+                                    icon_color=pal.accent_blue,
+                                    bg_color=pal.accent_blue_soft,
+                                    size=34,
+                                    icon_size=18,
+                                    radius=10,
+                                ),
+                                ft.Text(
+                                    APP_TITLE,
+                                    size=18,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=pal.text_primary,
+                                ),
+                            ],
                         ),
-                        ft.Text(
-                            APP_TITLE,
-                            size=18,
-                            weight=ft.FontWeight.BOLD,
-                            color=pal.text_primary,
-                        ),
-                    ],
+                    ),
                 ),
+            )
+            mobile_body = ft.SafeArea(
+                expand=True,
+                avoid_intrusions_top=False,
+                avoid_intrusions_left=True,
+                avoid_intrusions_right=True,
+                avoid_intrusions_bottom=False,
+                content=scrollable_body,
             )
             page.navigation_bar = ft.NavigationBar(
                 selected_index=selected_index,
@@ -238,7 +281,7 @@ def create_app(page: ft.Page, db_path: Optional[Path | str] = None) -> AppContex
             shell_host.content = ft.Column(
                 expand=True,
                 spacing=0,
-                controls=[mobile_header, scrollable_body],
+                controls=[mobile_header, mobile_body],
             )
         else:
             page.navigation_bar = None

@@ -48,6 +48,7 @@ class AnalyticsView:
         )
 
         # --- Period selector controls ---
+        pad = ft.Padding.symmetric(horizontal=12, vertical=10)
         preset_dd = ft.Dropdown(
             label="Period",
             value=self.preset,
@@ -59,18 +60,29 @@ class AnalyticsView:
                 ft.DropdownOption(key="custom", text="Custom date range"),
             ],
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=pad,
             on_select=lambda e: self._select_preset(e.control.value or "this_month"),
         )
         start_field = ft.TextField(
-            label="Start Date (YYYY-MM-DD)",
+            label="Start Date",
+            hint_text="YYYY-MM-DD",
             value=start_date,
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=pad,
             disabled=(self.preset != "custom"),
         )
         end_field = ft.TextField(
-            label="End Date (YYYY-MM-DD)",
+            label="End Date",
+            hint_text="YYYY-MM-DD",
             value=end_date,
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=pad,
             disabled=(self.preset != "custom"),
         )
 
@@ -93,15 +105,15 @@ class AnalyticsView:
 
         range_card = surface_card(
             palette=pal,
-            padding=16,
+            padding=14,
             content=ft.ResponsiveRow(
-                spacing=12,
+                spacing=10,
                 run_spacing=10,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.Column(col={"xs": 12, "md": 4}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[preset_dd]),
-                    ft.Column(col={"xs": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[start_field]),
-                    ft.Column(col={"xs": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[end_field]),
+                    ft.Column(col={"xs": 12, "sm": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[start_field]),
+                    ft.Column(col={"xs": 12, "sm": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[end_field]),
                     ft.Column(
                         col={"xs": 12, "md": 2},
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -109,7 +121,7 @@ class AnalyticsView:
                         controls=[
                             ft.FilledButton(
                                 content="Apply",
-                                height=44,
+                                height=42,
                                 disabled=(self.preset != "custom"),
                                 on_click=_apply_custom,
                                 style=primary_button_style(pal),

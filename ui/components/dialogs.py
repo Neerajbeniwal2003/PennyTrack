@@ -1,4 +1,13 @@
-"""Modal dialogs for creating/editing expenses, income, budgets, categories, and confirmations."""
+"""Modal dialogs for creating/editing expenses, income, budgets, categories, and confirmations.
+
+Responsive mobile design notes:
+- Uses `AlertDialog(scrollable=True)` instead of a nested scrollable `Column`
+  so Android shrinks/scrolls the dialog cleanly when the soft keyboard opens.
+- Computes content width from the current `page.width` (capped at 420px) so
+  dialogs never exceed narrow 360px phones or leave excess empty space.
+- Uses compact `dense=True` inputs with short single-line labels and helper
+  hints so Date, Payment Method, and Description never wrap awkwardly.
+"""
 
 from datetime import date, datetime
 from typing import Callable, Optional
@@ -7,6 +16,7 @@ import flet as ft
 
 from constants import (
     CATEGORY_COLOR_OPTIONS,
+    MOBILE_BREAKPOINT,
     PAYMENT_METHODS,
 )
 from models.budget import Budget
@@ -17,6 +27,74 @@ from money import PAISE_PER_RUPEE
 from ui.components.feedback import FeedbackBanner
 from ui.context import AppContext
 from ui.theme import CATEGORY_ICON_OPTIONS, input_border, primary_button_style
+
+
+# ---------------------------------------------------------------------------
+# Responsive dialog layout helpers
+# ---------------------------------------------------------------------------
+
+
+def _is_mobile_page(page: ft.Page) -> bool:
+    """Return True when the viewport is narrower than the mobile breakpoint."""
+    width = getattr(page, "width", None)
+    return bool(width and width > 0 and width < MOBILE_BREAKPOINT)
+
+
+def _dialog_width(page: ft.Page, max_width: int = 420) -> int:
+    """Compute a comfortable dialog content width for the active screen."""
+    width = getattr(page, "width", None)
+    if width and width > 0:
+        # Leave room for inset_padding (16*2) + content_padding (16*2) + border.
+        available = int(width) - 68
+        return max(260, min(available, max_width))
+    return max_width
+
+
+def _field_padding() -> ft.Padding:
+    """Compact internal padding shared by dialog TextField and Dropdown controls."""
+    return ft.Padding.symmetric(horizontal=12, vertical=10)
+
+
+def _build_dialog_frame(
+    page: ft.Page,
+    bgcolor: str,
+    title: str,
+    content_controls: list[ft.Control],
+    actions: list[ft.Control],
+    modal: bool = True,
+    max_width: int = 420,
+    spacing: int = 10,
+) -> ft.AlertDialog:
+    """Create a compact, scrollable, keyboard-friendly AlertDialog."""
+    mobile = _is_mobile_page(page)
+    h_inset = 16 if mobile else 28
+    v_inset = 14 if mobile else 24
+
+    return ft.AlertDialog(
+        modal=modal,
+        scrollable=True,
+        bgcolor=bgcolor,
+        inset_padding=ft.Padding.symmetric(horizontal=h_inset, vertical=v_inset),
+        title_padding=ft.Padding.only(left=20, right=20, top=16, bottom=6),
+        content_padding=ft.Padding.symmetric(horizontal=16, vertical=8),
+        actions_padding=ft.Padding.only(left=16, right=16, top=6, bottom=12),
+        title=ft.Text(
+            title,
+            size=18,
+            weight=ft.FontWeight.BOLD,
+        ),
+        content=ft.Container(
+            width=_dialog_width(page, max_width=max_width),
+            content=ft.Column(
+                tight=True,
+                spacing=spacing,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                controls=content_controls,
+            ),
+        ),
+        actions=actions,
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
 
 
 def _paise_to_input_str(amount_paise: int) -> str:
@@ -52,6 +130,39 @@ def _open_date_picker(
     page.show_dialog(picker)
 
 
+def _build_date_row(
+    page: ft.Page,
+    date_field: ft.TextField,
+) -> ft.Row:
+    """Pair a compact ISO date input with a calendar picker button."""
+
+    def _pick_date(_e: ft.ControlEvent) -> None:
+        def _set_date(iso: str) -> None:
+            date_field.value = iso
+            page.update()
+
+        _open_date_picker(page, date_field.value or date.today().isoformat(), _set_date)
+
+    return ft.Row(
+        spacing=4,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=[
+            date_field,
+            ft.IconButton(
+                icon=ft.Icons.CALENDAR_TODAY_OUTLINED,
+                icon_size=20,
+                tooltip="Pick date",
+                on_click=_pick_date,
+            ),
+        ],
+    )
+
+
+# ---------------------------------------------------------------------------
+# Confirmation dialog
+# ---------------------------------------------------------------------------
+
+
 def open_confirm_dialog(
     ctx: AppContext,
     title: str,
@@ -71,11 +182,14 @@ def open_confirm_dialog(
         on_confirm()
 
     confirm_bg = pal.error_color if destructive else pal.accent_blue
-    dialog = ft.AlertDialog(
-        modal=True,
+    dialog = _build_dialog_frame(
+        page=ctx.page,
         bgcolor=pal.bg_card,
-        title=ft.Text(title, size=18, weight=ft.FontWeight.BOLD, color=pal.text_primary),
-        content=ft.Text(message, size=14, color=pal.text_secondary),
+        title=title,
+        max_width=380,
+        content_controls=[
+            ft.Text(message, size=14, color=pal.text_secondary),
+        ],
         actions=[
             ft.TextButton(content="Cancel", on_click=_cancel),
             ft.FilledButton(
@@ -88,9 +202,13 @@ def open_confirm_dialog(
                 ),
             ),
         ],
-        actions_alignment=ft.MainAxisAlignment.END,
     )
     ctx.page.show_dialog(dialog)
+
+
+# ---------------------------------------------------------------------------
+# Add / Edit Expense dialog
+# ---------------------------------------------------------------------------
 
 
 def open_expense_dialog(
@@ -98,11 +216,13 @@ def open_expense_dialog(
     expense: Optional[Expense] = None,
     on_saved: Optional[Callable[[], None]] = None,
 ) -> None:
-    """Open modal form to add a new expense or edit an existing expense."""
+    """Open compact, keyboard-safe modal form to add or edit an expense."""
     pal = ctx.palette
+    mobile = _is_mobile_page(ctx.page)
     is_edit = expense is not None
     categories = ctx.expense_service.list_categories()
     border = input_border(pal)
+    pad = _field_padding()
     banner = FeedbackBanner(pal)
 
     default_cat_name = ctx.settings_service.get_default_category_name()
@@ -125,45 +245,52 @@ def open_expense_dialog(
         keyboard_type=ft.KeyboardType.NUMBER,
         input_filter=ft.InputFilter(regex_string=r"^\d*\.?\d{0,2}$", allow=True),
         border=border,
-        autofocus=True,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
+        # Avoid popping the keyboard immediately on narrow Android screens.
+        autofocus=not mobile,
     )
     category_dropdown = ft.Dropdown(
         label="Category",
-        hint_text="Select a category",
+        hint_text="Select category",
         value=initial_cat_id,
-        leading_icon=ft.Icons.CATEGORY_OUTLINED,
         options=[ft.DropdownOption(key=str(c.id), text=c.name) for c in categories],
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
     date_field = ft.TextField(
-        label="Date (YYYY-MM-DD)",
+        label="Date",
+        hint_text="YYYY-MM-DD",
         value=expense.transaction_date if expense else date.today().isoformat(),
-        prefix_icon=ft.Icons.CALENDAR_TODAY_OUTLINED,
+        keyboard_type=ft.KeyboardType.DATETIME,
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
         expand=True,
     )
-
-    def _pick_date(_e: ft.ControlEvent) -> None:
-        def _set_date(iso: str) -> None:
-            date_field.value = iso
-            ctx.page.update()
-
-        _open_date_picker(ctx.page, date_field.value or date.today().isoformat(), _set_date)
-
     payment_dropdown = ft.Dropdown(
-        label="Payment Method (optional)",
+        label="Payment Method",
+        hint_text="Optional",
         value=expense.payment_method if (expense and expense.payment_method) else "",
-        leading_icon=ft.Icons.CREDIT_CARD_OUTLINED,
         options=[ft.DropdownOption(key="", text="Not specified")]
         + [ft.DropdownOption(key=m, text=m) for m in PAYMENT_METHODS],
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
     description_field = ft.TextField(
-        label="Description (optional)",
-        hint_text="e.g. Lunch at cafe",
+        label="Description",
+        hint_text="Optional note (e.g. Lunch)",
         value=expense.description if expense else "",
-        prefix_icon=ft.Icons.DESCRIPTION_OUTLINED,
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
 
     def _save(_e: ft.ControlEvent) -> None:
@@ -203,43 +330,18 @@ def open_expense_dialog(
             on_saved()
         ctx.refresh_app()
 
-    dialog = ft.AlertDialog(
-        modal=True,
+    dialog = _build_dialog_frame(
+        page=ctx.page,
         bgcolor=pal.bg_card,
-        title=ft.Text(
-            "Edit Expense" if is_edit else "Add Expense",
-            size=19,
-            weight=ft.FontWeight.BOLD,
-            color=pal.text_primary,
-        ),
-        content=ft.Container(
-            width=420,
-            content=ft.Column(
-                tight=True,
-                spacing=14,
-                scroll=ft.ScrollMode.AUTO,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                controls=[
-                    amount_field,
-                    category_dropdown,
-                    ft.Row(
-                        spacing=8,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            date_field,
-                            ft.IconButton(
-                                icon=ft.Icons.CALENDAR_TODAY_OUTLINED,
-                                tooltip="Pick date",
-                                on_click=_pick_date,
-                            ),
-                        ],
-                    ),
-                    payment_dropdown,
-                    description_field,
-                    banner.container,
-                ],
-            ),
-        ),
+        title="Edit Expense" if is_edit else "Add Expense",
+        content_controls=[
+            amount_field,
+            category_dropdown,
+            _build_date_row(ctx.page, date_field),
+            payment_dropdown,
+            description_field,
+            banner.container,
+        ],
         actions=[
             ft.TextButton(content="Cancel", on_click=lambda _e: ctx.page.pop_dialog()),
             ft.FilledButton(
@@ -249,9 +351,13 @@ def open_expense_dialog(
                 style=primary_button_style(pal),
             ),
         ],
-        actions_alignment=ft.MainAxisAlignment.END,
     )
     ctx.page.show_dialog(dialog)
+
+
+# ---------------------------------------------------------------------------
+# Add / Edit Income dialog
+# ---------------------------------------------------------------------------
 
 
 def open_income_dialog(
@@ -259,11 +365,13 @@ def open_income_dialog(
     income: Optional[Income] = None,
     on_saved: Optional[Callable[[], None]] = None,
 ) -> None:
-    """Open modal form to add a new income record or edit an existing one."""
+    """Open compact, keyboard-safe modal form to add or edit an income record."""
     pal = ctx.palette
+    mobile = _is_mobile_page(ctx.page)
     is_edit = income is not None
     sources = ctx.income_service.list_sources()
     border = input_border(pal)
+    pad = _field_padding()
     banner = FeedbackBanner(pal)
 
     initial_source_id: Optional[str] = None
@@ -280,37 +388,40 @@ def open_income_dialog(
         keyboard_type=ft.KeyboardType.NUMBER,
         input_filter=ft.InputFilter(regex_string=r"^\d*\.?\d{0,2}$", allow=True),
         border=border,
-        autofocus=True,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
+        autofocus=not mobile,
     )
     source_dropdown = ft.Dropdown(
-        label="Income Source",
-        hint_text="Select a source",
+        label="Source",
+        hint_text="Select source",
         value=initial_source_id,
-        leading_icon=ft.Icons.TRENDING_UP_ROUNDED,
         options=[ft.DropdownOption(key=str(s.id), text=s.name) for s in sources],
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
     date_field = ft.TextField(
-        label="Date (YYYY-MM-DD)",
+        label="Date",
+        hint_text="YYYY-MM-DD",
         value=income.transaction_date if income else date.today().isoformat(),
-        prefix_icon=ft.Icons.CALENDAR_TODAY_OUTLINED,
+        keyboard_type=ft.KeyboardType.DATETIME,
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
         expand=True,
     )
-
-    def _pick_date(_e: ft.ControlEvent) -> None:
-        def _set_date(iso: str) -> None:
-            date_field.value = iso
-            ctx.page.update()
-
-        _open_date_picker(ctx.page, date_field.value or date.today().isoformat(), _set_date)
-
     description_field = ft.TextField(
-        label="Description (optional)",
-        hint_text="e.g. Monthly salary",
+        label="Description",
+        hint_text="Optional note (e.g. Salary)",
         value=income.description if income else "",
-        prefix_icon=ft.Icons.DESCRIPTION_OUTLINED,
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
 
     def _save(_e: ft.ControlEvent) -> None:
@@ -348,42 +459,17 @@ def open_income_dialog(
             on_saved()
         ctx.refresh_app()
 
-    dialog = ft.AlertDialog(
-        modal=True,
+    dialog = _build_dialog_frame(
+        page=ctx.page,
         bgcolor=pal.bg_card,
-        title=ft.Text(
-            "Edit Income" if is_edit else "Add Income",
-            size=19,
-            weight=ft.FontWeight.BOLD,
-            color=pal.text_primary,
-        ),
-        content=ft.Container(
-            width=420,
-            content=ft.Column(
-                tight=True,
-                spacing=14,
-                scroll=ft.ScrollMode.AUTO,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                controls=[
-                    amount_field,
-                    source_dropdown,
-                    ft.Row(
-                        spacing=8,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            date_field,
-                            ft.IconButton(
-                                icon=ft.Icons.CALENDAR_TODAY_OUTLINED,
-                                tooltip="Pick date",
-                                on_click=_pick_date,
-                            ),
-                        ],
-                    ),
-                    description_field,
-                    banner.container,
-                ],
-            ),
-        ),
+        title="Edit Income" if is_edit else "Add Income",
+        content_controls=[
+            amount_field,
+            source_dropdown,
+            _build_date_row(ctx.page, date_field),
+            description_field,
+            banner.container,
+        ],
         actions=[
             ft.TextButton(content="Cancel", on_click=lambda _e: ctx.page.pop_dialog()),
             ft.FilledButton(
@@ -397,9 +483,13 @@ def open_income_dialog(
                 ),
             ),
         ],
-        actions_alignment=ft.MainAxisAlignment.END,
     )
     ctx.page.show_dialog(dialog)
+
+
+# ---------------------------------------------------------------------------
+# Budget & Category dialogs
+# ---------------------------------------------------------------------------
 
 
 def open_budget_dialog(
@@ -411,19 +501,23 @@ def open_budget_dialog(
 ) -> None:
     """Open modal dialog to create or edit a monthly total or category budget."""
     pal = ctx.palette
+    mobile = _is_mobile_page(ctx.page)
     is_edit = budget is not None
     categories = ctx.expense_service.list_categories()
     border = input_border(pal)
+    pad = _field_padding()
     banner = FeedbackBanner(pal)
 
     scope_dropdown = ft.Dropdown(
         label="Budget Scope",
         value="" if (budget is None or budget.category_id is None) else str(budget.category_id),
         disabled=is_edit,
-        leading_icon=ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
         options=[ft.DropdownOption(key="", text="Total Monthly Budget")]
         + [ft.DropdownOption(key=str(c.id), text=c.name) for c in categories],
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
     amount_field = ft.TextField(
         label="Spending Limit",
@@ -433,7 +527,10 @@ def open_budget_dialog(
         keyboard_type=ft.KeyboardType.NUMBER,
         input_filter=ft.InputFilter(regex_string=r"^\d*\.?\d{0,2}$", allow=True),
         border=border,
-        autofocus=True,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
+        autofocus=not mobile,
     )
 
     def _save(_e: ft.ControlEvent) -> None:
@@ -465,24 +562,12 @@ def open_budget_dialog(
             on_saved()
         ctx.refresh_app()
 
-    dialog = ft.AlertDialog(
-        modal=True,
+    dialog = _build_dialog_frame(
+        page=ctx.page,
         bgcolor=pal.bg_card,
-        title=ft.Text(
-            f"{'Edit' if is_edit else 'Create'} Budget ({month:02d}/{year})",
-            size=19,
-            weight=ft.FontWeight.BOLD,
-            color=pal.text_primary,
-        ),
-        content=ft.Container(
-            width=400,
-            content=ft.Column(
-                tight=True,
-                spacing=14,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                controls=[scope_dropdown, amount_field, banner.container],
-            ),
-        ),
+        title=f"{'Edit' if is_edit else 'Create'} Budget ({month:02d}/{year})",
+        max_width=400,
+        content_controls=[scope_dropdown, amount_field, banner.container],
         actions=[
             ft.TextButton(content="Cancel", on_click=lambda _e: ctx.page.pop_dialog()),
             ft.FilledButton(
@@ -491,7 +576,6 @@ def open_budget_dialog(
                 style=primary_button_style(pal),
             ),
         ],
-        actions_alignment=ft.MainAxisAlignment.END,
     )
     ctx.page.show_dialog(dialog)
 
@@ -503,8 +587,10 @@ def open_category_dialog(
 ) -> None:
     """Open modal dialog to create or edit a custom expense category."""
     pal = ctx.palette
+    mobile = _is_mobile_page(ctx.page)
     is_edit = category is not None
     border = input_border(pal)
+    pad = _field_padding()
     banner = FeedbackBanner(pal)
 
     name_field = ft.TextField(
@@ -512,19 +598,28 @@ def open_category_dialog(
         hint_text="e.g. Subscriptions",
         value=category.name if category else "",
         border=border,
-        autofocus=True,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
+        autofocus=not mobile,
     )
     icon_dropdown = ft.Dropdown(
         label="Icon",
         value=category.icon if category else "category",
         options=[ft.DropdownOption(key=k, text=label) for k, label in CATEGORY_ICON_OPTIONS],
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
     color_dropdown = ft.Dropdown(
         label="Color",
         value=category.color if category else CATEGORY_COLOR_OPTIONS[0],
         options=[ft.DropdownOption(key=c, text=c) for c in CATEGORY_COLOR_OPTIONS],
         border=border,
+        dense=True,
+        text_size=14,
+        content_padding=pad,
     )
 
     def _save(_e: ft.ControlEvent) -> None:
@@ -559,24 +654,12 @@ def open_category_dialog(
             on_saved()
         ctx.refresh_app()
 
-    dialog = ft.AlertDialog(
-        modal=True,
+    dialog = _build_dialog_frame(
+        page=ctx.page,
         bgcolor=pal.bg_card,
-        title=ft.Text(
-            "Edit Category" if is_edit else "New Expense Category",
-            size=19,
-            weight=ft.FontWeight.BOLD,
-            color=pal.text_primary,
-        ),
-        content=ft.Container(
-            width=380,
-            content=ft.Column(
-                tight=True,
-                spacing=14,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                controls=[name_field, icon_dropdown, color_dropdown, banner.container],
-            ),
-        ),
+        title="Edit Category" if is_edit else "New Expense Category",
+        max_width=380,
+        content_controls=[name_field, icon_dropdown, color_dropdown, banner.container],
         actions=[
             ft.TextButton(content="Cancel", on_click=lambda _e: ctx.page.pop_dialog()),
             ft.FilledButton(
@@ -585,9 +668,13 @@ def open_category_dialog(
                 style=primary_button_style(pal),
             ),
         ],
-        actions_alignment=ft.MainAxisAlignment.END,
     )
     ctx.page.show_dialog(dialog)
+
+
+# ---------------------------------------------------------------------------
+# Transaction detail dialog
+# ---------------------------------------------------------------------------
 
 
 def open_transaction_detail_dialog(
@@ -607,7 +694,7 @@ def open_transaction_detail_dialog(
             ("Amount", ctx.money(item.amount_paise)),
             ("Category", item.category_name),
             ("Date", item.transaction_date),
-            ("Payment Method", item.payment_method or "Not specified"),
+            ("Payment", item.payment_method or "Not specified"),
             ("Description", item.description or "—"),
             ("Created", item.created_at),
             ("Updated", item.updated_at),
@@ -675,7 +762,9 @@ def open_transaction_detail_dialog(
 
     detail_controls = [
         ft.Row(
+            spacing=12,
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.START,
             controls=[
                 ft.Text(k, size=13, color=pal.text_muted),
                 ft.Text(
@@ -683,24 +772,22 @@ def open_transaction_detail_dialog(
                     size=13,
                     weight=ft.FontWeight.W_600,
                     color=pal.text_primary,
+                    expand=True,
+                    text_align=ft.TextAlign.END,
                 ),
             ],
         )
         for k, v in rows
     ]
 
-    dialog = ft.AlertDialog(
+    dialog = _build_dialog_frame(
+        page=ctx.page,
         bgcolor=pal.bg_card,
-        title=ft.Text(
-            "Expense Details" if is_expense else "Income Details",
-            size=19,
-            weight=ft.FontWeight.BOLD,
-            color=pal.text_primary,
-        ),
-        content=ft.Container(
-            width=380,
-            content=ft.Column(tight=True, spacing=10, controls=detail_controls),
-        ),
+        title="Expense Details" if is_expense else "Income Details",
+        modal=False,
+        max_width=380,
+        spacing=8,
+        content_controls=detail_controls,
         actions=[
             ft.TextButton(content="Delete", on_click=_delete),
             ft.TextButton(content="Edit", on_click=_edit),
@@ -710,6 +797,5 @@ def open_transaction_detail_dialog(
                 style=primary_button_style(pal),
             ),
         ],
-        actions_alignment=ft.MainAxisAlignment.END,
     )
     ctx.page.show_dialog(dialog)

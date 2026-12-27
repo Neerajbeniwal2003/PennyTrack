@@ -134,11 +134,16 @@ class TransactionsView:
         )
 
         # --- Filter controls ---
+        filter_pad = ft.Padding.symmetric(horizontal=12, vertical=10)
         search_field = ft.TextField(
-            label="Search description or category",
+            label="Search",
+            hint_text="Description or category",
             value=self.search_text,
             prefix_icon=ft.Icons.SEARCH_ROUNDED,
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=filter_pad,
             on_submit=lambda e: self._set_search(e.control.value or ""),
         )
         type_dd = ft.Dropdown(
@@ -150,6 +155,9 @@ class TransactionsView:
                 ft.DropdownOption(key="income", text="Income"),
             ],
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=filter_pad,
             on_select=lambda e: self._set_type(e.control.value or "all"),
         )
         cat_dd = ft.Dropdown(
@@ -158,6 +166,9 @@ class TransactionsView:
             options=[ft.DropdownOption(key="", text="All categories")]
             + [ft.DropdownOption(key=str(c.id), text=c.name) for c in categories],
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=filter_pad,
             disabled=(self.tx_type == "income"),
             on_select=lambda e: self._set_category(e.control.value or ""),
         )
@@ -166,29 +177,43 @@ class TransactionsView:
             value=self.month_filter,
             options=self._month_options(),
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=filter_pad,
             on_select=lambda e: self._set_month(e.control.value or ""),
         )
         sort_dd = ft.Dropdown(
-            label="Sort by",
+            label="Sort",
             value=self.sort,
             options=[
                 ft.DropdownOption(key="date_desc", text="Newest first"),
                 ft.DropdownOption(key="date_asc", text="Oldest first"),
-                ft.DropdownOption(key="amount_desc", text="Amount: high to low"),
-                ft.DropdownOption(key="amount_asc", text="Amount: low to high"),
+                ft.DropdownOption(key="amount_desc", text="Amount: high–low"),
+                ft.DropdownOption(key="amount_asc", text="Amount: low–high"),
             ],
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=filter_pad,
             on_select=lambda e: self._set_sort(e.control.value or "date_desc"),
         )
         start_field = ft.TextField(
-            label="From (YYYY-MM-DD)",
+            label="From Date",
+            hint_text="YYYY-MM-DD",
             value=self.start_date,
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=filter_pad,
         )
         end_field = ft.TextField(
-            label="To (YYYY-MM-DD)",
+            label="To Date",
+            hint_text="YYYY-MM-DD",
             value=self.end_date,
             border=border,
+            dense=True,
+            text_size=13,
+            content_padding=filter_pad,
         )
 
         def _apply_filters(_e: ft.ControlEvent) -> None:
@@ -215,11 +240,13 @@ class TransactionsView:
             self.page_index = 0
             self.ctx.refresh_app()
 
+        # Stack filter dropdowns full-width on narrow phones so category, month,
+        # and sort values never get clipped; show 2-up on sm and full row on md+.
         filters_card = surface_card(
             palette=pal,
-            padding=16,
+            padding=14,
             content=ft.Column(
-                spacing=12,
+                spacing=10,
                 tight=True,
                 controls=[
                     ft.ResponsiveRow(
@@ -227,10 +254,10 @@ class TransactionsView:
                         run_spacing=10,
                         controls=[
                             ft.Column(col={"xs": 12, "md": 4}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[search_field]),
-                            ft.Column(col={"xs": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[type_dd]),
-                            ft.Column(col={"xs": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[cat_dd]),
-                            ft.Column(col={"xs": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[month_dd]),
-                            ft.Column(col={"xs": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[sort_dd]),
+                            ft.Column(col={"xs": 12, "sm": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[type_dd]),
+                            ft.Column(col={"xs": 12, "sm": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[cat_dd]),
+                            ft.Column(col={"xs": 12, "sm": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[month_dd]),
+                            ft.Column(col={"xs": 12, "sm": 6, "md": 2}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[sort_dd]),
                         ],
                     ),
                     ft.ResponsiveRow(
@@ -238,8 +265,8 @@ class TransactionsView:
                         run_spacing=10,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Column(col={"xs": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[start_field]),
-                            ft.Column(col={"xs": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[end_field]),
+                            ft.Column(col={"xs": 12, "sm": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[start_field]),
+                            ft.Column(col={"xs": 12, "sm": 6, "md": 3}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[end_field]),
                             ft.Row(
                                 col={"xs": 12, "md": 6},
                                 spacing=8,
@@ -307,7 +334,7 @@ class TransactionsView:
                         padding=ft.Padding.symmetric(horizontal=6, vertical=10),
                         border_radius=ft.BorderRadius.all(10),
                         content=ft.Row(
-                            spacing=12,
+                            spacing=8,
                             vertical_alignment=ft.CrossAxisAlignment.CENTER,
                             controls=[
                                 icon_badge(
@@ -318,8 +345,8 @@ class TransactionsView:
                                         if rec.is_expense
                                         else pal.income_soft
                                     ),
-                                    size=40,
-                                    icon_size=19,
+                                    size=38,
+                                    icon_size=18,
                                     radius=10,
                                 ),
                                 ft.Column(
@@ -346,19 +373,21 @@ class TransactionsView:
                                 ),
                                 ft.Text(
                                     f"{amount_prefix}{self.ctx.money(rec.amount_paise)}",
-                                    size=14,
+                                    size=13,
                                     weight=ft.FontWeight.BOLD,
                                     color=amount_color,
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.EDIT_OUTLINED,
-                                    icon_size=18,
+                                    icon_size=17,
+                                    padding=ft.Padding.all(4),
                                     tooltip="Edit",
                                     on_click=_edit,
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.DELETE_OUTLINE_ROUNDED,
-                                    icon_size=18,
+                                    icon_size=17,
+                                    padding=ft.Padding.all(4),
                                     icon_color=pal.expense_color,
                                     tooltip="Delete",
                                     on_click=_delete,
@@ -375,14 +404,14 @@ class TransactionsView:
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.OutlinedButton(
-                        content="Previous",
+                        content="Prev",
                         icon=ft.Icons.CHEVRON_LEFT_ROUNDED,
                         disabled=(self.page_index <= 0),
                         on_click=lambda _e: self._change_page(-1),
                     ),
                     ft.Text(
-                        f"Page {self.page_index + 1} of {total_pages}",
-                        size=13,
+                        f"Page {self.page_index + 1} / {total_pages}",
+                        size=12,
                         color=pal.text_secondary,
                         weight=ft.FontWeight.W_500,
                     ),

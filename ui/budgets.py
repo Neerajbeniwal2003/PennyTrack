@@ -197,7 +197,7 @@ class BudgetsView:
             bgcolor=pal.bg_card,
             border=ft.Border.all(1, pal.border_subtle),
             border_radius=ft.BorderRadius.all(12),
-            padding=ft.Padding.symmetric(horizontal=6, vertical=2),
+            padding=ft.Padding.symmetric(horizontal=4, vertical=2),
             content=ft.Row(
                 tight=True,
                 spacing=2,
@@ -206,17 +206,26 @@ class BudgetsView:
                     ft.IconButton(
                         icon=ft.Icons.CHEVRON_LEFT_ROUNDED,
                         icon_size=20,
+                        padding=ft.Padding.all(4),
+                        tooltip="Previous month",
                         on_click=lambda _e: self._shift_month(-1),
                     ),
-                    ft.Text(
-                        month_label,
-                        size=13,
-                        weight=ft.FontWeight.W_600,
-                        color=pal.text_primary,
+                    ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=4),
+                        content=ft.Text(
+                            month_label,
+                            size=13,
+                            weight=ft.FontWeight.W_600,
+                            color=pal.text_primary,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
                     ),
                     ft.IconButton(
                         icon=ft.Icons.CHEVRON_RIGHT_ROUNDED,
                         icon_size=20,
+                        padding=ft.Padding.all(4),
+                        tooltip="Next month",
                         on_click=lambda _e: self._shift_month(1),
                     ),
                 ],

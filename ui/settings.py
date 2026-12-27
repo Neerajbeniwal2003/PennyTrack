@@ -215,8 +215,8 @@ class SettingsView:
                         run_spacing=10,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Column(col={"xs": 6, "sm": 4}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[warn_field]),
-                            ft.Column(col={"xs": 6, "sm": 4}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[limit_field]),
+                            ft.Column(col={"xs": 12, "sm": 4}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[warn_field]),
+                            ft.Column(col={"xs": 12, "sm": 4}, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, tight=True, controls=[limit_field]),
                             ft.Column(
                                 col={"xs": 12, "sm": 4},
                                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -286,11 +286,14 @@ class SettingsView:
                 )
             )
 
+        compact_pad = ft.Padding.symmetric(horizontal=12, vertical=10)
         new_source_field = ft.TextField(
-            label="New income source",
+            label="New source",
             hint_text="e.g. Rental Income",
             border=border,
-            expand=True,
+            dense=True,
+            text_size=14,
+            content_padding=compact_pad,
         )
 
         def _add_source(_e: ft.ControlEvent) -> None:
@@ -303,7 +306,7 @@ class SettingsView:
 
         source_chips = [
             ft.Chip(
-                label=s.name,
+                label=ft.Text(s.name, size=12, weight=ft.FontWeight.W_500),
                 bgcolor=pal.bg_subtle,
             )
             for s in sources
@@ -312,35 +315,64 @@ class SettingsView:
         categories_card = surface_card(
             palette=pal,
             content=ft.Column(
-                spacing=14,
+                spacing=16,
                 tight=True,
                 controls=[
-                    ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ft.ResponsiveRow(
+                        spacing=10,
+                        run_spacing=8,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Text("Expense Categories", size=16, weight=ft.FontWeight.BOLD, color=pal.text_primary),
-                            ft.FilledButton(
-                                content="New Category",
-                                icon=ft.Icons.ADD_ROUNDED,
-                                on_click=lambda _e: open_category_dialog(self.ctx),
-                                style=primary_button_style(pal),
+                            ft.Text(
+                                "Expense Categories",
+                                col={"xs": 12, "sm": 7},
+                                size=16,
+                                weight=ft.FontWeight.BOLD,
+                                color=pal.text_primary,
+                            ),
+                            ft.Column(
+                                col={"xs": 12, "sm": 5},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[
+                                    ft.FilledButton(
+                                        content="New Category",
+                                        icon=ft.Icons.ADD_ROUNDED,
+                                        height=42,
+                                        on_click=lambda _e: open_category_dialog(self.ctx),
+                                        style=primary_button_style(pal),
+                                    )
+                                ],
                             ),
                         ],
                     ),
                     ft.Column(spacing=8, tight=True, controls=cat_rows),
                     ft.Divider(height=1, color=pal.border_subtle),
                     ft.Text("Income Sources", size=15, weight=ft.FontWeight.BOLD, color=pal.text_primary),
-                    ft.Row(spacing=8, wrap=True, controls=source_chips),
-                    ft.Row(
-                        spacing=8,
+                    ft.Row(spacing=8, run_spacing=8, wrap=True, controls=source_chips),
+                    ft.ResponsiveRow(
+                        spacing=10,
+                        run_spacing=10,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            new_source_field,
-                            ft.OutlinedButton(
-                                content="Add Source",
-                                icon=ft.Icons.ADD_ROUNDED,
-                                on_click=_add_source,
+                            ft.Column(
+                                col={"xs": 12, "sm": 8},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[new_source_field],
+                            ),
+                            ft.Column(
+                                col={"xs": 12, "sm": 4},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[
+                                    ft.OutlinedButton(
+                                        content="Add Source",
+                                        icon=ft.Icons.ADD_ROUNDED,
+                                        height=44,
+                                        on_click=_add_source,
+                                    )
+                                ],
                             ),
                         ],
                     ),
@@ -350,69 +382,136 @@ class SettingsView:
 
         # --- Data Export & Database Backup ---
         restore_path_field = ft.TextField(
-            label="Backup file path (optional manual restore)",
-            hint_text="Paste full path to a .db backup file",
+            label="Backup file path",
+            hint_text="Paste path to a .db backup",
             border=border,
-            expand=True,
+            dense=True,
+            text_size=14,
+            content_padding=compact_pad,
         )
 
         data_card = surface_card(
             palette=pal,
             content=ft.Column(
-                spacing=14,
+                spacing=16,
                 tight=True,
                 controls=[
-                    ft.Text("Export & Backup", size=16, weight=ft.FontWeight.BOLD, color=pal.text_primary),
-                    ft.Text(
-                        "Export all transactions to CSV with exact rupee values, or create and restore validated SQLite backups.",
-                        size=13,
-                        color=pal.text_muted,
-                    ),
-                    ft.Row(
-                        spacing=10,
-                        wrap=True,
+                    ft.Column(
+                        spacing=4,
+                        tight=True,
                         controls=[
-                            ft.FilledButton(
-                                content="Quick Export CSV",
-                                icon=ft.Icons.DOWNLOAD_ROUNDED,
-                                on_click=self._export_csv_quick,
-                                style=primary_button_style(pal),
-                            ),
-                            ft.OutlinedButton(
-                                content="Export CSV As...",
-                                icon=ft.Icons.UPLOAD_FILE_ROUNDED,
-                                on_click=self._export_csv_save_as,
-                            ),
-                            ft.OutlinedButton(
-                                content="Create DB Backup",
-                                icon=ft.Icons.BACKUP_OUTLINED,
-                                on_click=self._create_backup,
-                            ),
-                            ft.OutlinedButton(
-                                content="Restore Backup...",
-                                icon=ft.Icons.RESTORE_ROUNDED,
-                                on_click=self._pick_and_restore_backup,
+                            ft.Text("Export & Backup", size=16, weight=ft.FontWeight.BOLD, color=pal.text_primary),
+                            ft.Text(
+                                "Export all transactions to CSV with exact rupee values, or create and restore validated SQLite backups.",
+                                size=13,
+                                color=pal.text_muted,
                             ),
                         ],
                     ),
-                    ft.Row(
-                        spacing=8,
+                    ft.ResponsiveRow(
+                        spacing=10,
+                        run_spacing=10,
+                        controls=[
+                            ft.Column(
+                                col={"xs": 12, "sm": 6},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[
+                                    ft.FilledButton(
+                                        content="Quick Export CSV",
+                                        icon=ft.Icons.DOWNLOAD_ROUNDED,
+                                        height=44,
+                                        on_click=self._export_csv_quick,
+                                        style=primary_button_style(pal),
+                                    )
+                                ],
+                            ),
+                            ft.Column(
+                                col={"xs": 12, "sm": 6},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[
+                                    ft.OutlinedButton(
+                                        content="Export CSV As...",
+                                        icon=ft.Icons.UPLOAD_FILE_ROUNDED,
+                                        height=44,
+                                        on_click=self._export_csv_save_as,
+                                    )
+                                ],
+                            ),
+                            ft.Column(
+                                col={"xs": 12, "sm": 6},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[
+                                    ft.OutlinedButton(
+                                        content="Create DB Backup",
+                                        icon=ft.Icons.BACKUP_OUTLINED,
+                                        height=44,
+                                        on_click=self._create_backup,
+                                    )
+                                ],
+                            ),
+                            ft.Column(
+                                col={"xs": 12, "sm": 6},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[
+                                    ft.OutlinedButton(
+                                        content="Restore Backup...",
+                                        icon=ft.Icons.RESTORE_ROUNDED,
+                                        height=44,
+                                        on_click=self._pick_and_restore_backup,
+                                    )
+                                ],
+                            ),
+                        ],
+                    ),
+                    ft.Divider(height=1, color=pal.border_subtle),
+                    ft.ResponsiveRow(
+                        spacing=10,
+                        run_spacing=10,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            restore_path_field,
-                            ft.OutlinedButton(
-                                content="Verify & Restore",
-                                on_click=lambda _e: self._confirm_restore(
-                                    (restore_path_field.value or "").strip()
-                                ),
+                            ft.Column(
+                                col={"xs": 12, "md": 8},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[restore_path_field],
+                            ),
+                            ft.Column(
+                                col={"xs": 12, "md": 4},
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                tight=True,
+                                controls=[
+                                    ft.OutlinedButton(
+                                        content="Verify & Restore",
+                                        height=44,
+                                        on_click=lambda _e: self._confirm_restore(
+                                            (restore_path_field.value or "").strip()
+                                        ),
+                                    )
+                                ],
                             ),
                         ],
                     ),
-                    ft.Text(
-                        f"Exports folder: {self.ctx.export_service.default_export_dir()}\n"
-                        f"Backups folder: {self.ctx.export_service.default_backup_dir()}",
-                        size=12,
-                        color=pal.text_muted,
+                    ft.Column(
+                        spacing=4,
+                        tight=True,
+                        controls=[
+                            ft.Text(
+                                f"Exports: {self.ctx.export_service.default_export_dir()}",
+                                size=11,
+                                color=pal.text_muted,
+                                selectable=True,
+                            ),
+                            ft.Text(
+                                f"Backups: {self.ctx.export_service.default_backup_dir()}",
+                                size=11,
+                                color=pal.text_muted,
+                                selectable=True,
+                            ),
+                        ],
                     ),
                 ],
             ),
