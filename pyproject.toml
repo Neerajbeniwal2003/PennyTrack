@@ -1,0 +1,39 @@
+[project]
+name = "pennytrack"
+version = "1.0.0"
+description = "Offline personal expense and budget tracker with exact integer-paise precision."
+requires-python = ">=3.12"
+dependencies = [
+    "flet==1.2.1",
+]
+
+# Flet 1.2.1 cross-platform build configuration
+[tool.flet]
+org = "com.neeraj"
+product = "PennyTrack"
+company = "Neeraj"
+copyright = "Copyright (c) 2026 Neeraj"
+build_number = 1
+
+[tool.flet.app]
+path = "."
+module = "main"
+# Keep tests and developer docs out of the packaged APK (.venv, .git, and
+# __pycache__ are also excluded automatically by Flet's default excludes).
+exclude = [
+    "tests",
+    "AGENTS.md",
+    "README.md",
+]
+
+# Android-specific packaging metadata
+[tool.flet.android]
+bundle_id = "com.neeraj.pennytrack"
+adaptive_icon_background = "#2563EB"
+
+# Offline-first permission policy:
+# Flet enables android.permission.INTERNET by default. Explicitly setting it
+# to false instructs Flet to strip INTERNET from the merged AndroidManifest.xml.
+# No location, camera, microphone, contacts, or storage permissions are added.
+[tool.flet.android.permission]
+"android.permission.INTERNET" = false

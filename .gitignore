@@ -1,0 +1,74 @@
+# ---------------------------------------------------------------------------
+# Python virtual environments & bytecode
+# ---------------------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------------------------------------------------------------------------
+# Build & packaging outputs (Flet / Flutter / Android)
+# ---------------------------------------------------------------------------
+build/
+dist/
+*.apk
+*.aab
+*.ipa
+*.apk.sha1
+.dart_tool/
+.gradle/
+.flet/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# ---------------------------------------------------------------------------
+# Local SQLite databases, backups, and exported financial data
+# ---------------------------------------------------------------------------
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.bak
+backups/
+exports/
+*.csv
+
+# ---------------------------------------------------------------------------
+# Logs & temporary files
+# ---------------------------------------------------------------------------
+logs/
+*.log
+*.tmp
+temp/
+
+# ---------------------------------------------------------------------------
+# Secrets, environment files, and Android signing credentials
+# ---------------------------------------------------------------------------
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+key.properties
+secrets.json
+
+# ---------------------------------------------------------------------------
+# Editor & OS metadata
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
